@@ -1,16 +1,178 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Document</title>
-    </head>
-    <body>
-        <label for="number">number: </label>
-        <input type="number" name="number" id="number">
-    
-        <label for="currencies">currencies </label>
-        <select name="currencies" id="currencies"></select>
-        <script src="app.js"></script>
-    </body>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f7fb">
+    <title>OrbitPay — Payment dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="style.css" rel="stylesheet">
+    <script src="app.js" defer></script>
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar" aria-label="Main navigation">
+            <a class="brand" href="#" aria-label="OrbitPay home">
+                <span class="brand-mark"><i class="bi bi-arrow-left-right"></i></span>
+                <span>orbit<span class="brand-light">pay</span></span>
+            </a>
+
+            <div class="nav-label">WORKSPACE</div>
+            <nav class="nav flex-column sidebar-nav">
+                <a class="nav-link active" href="#overview"><i class="bi bi-grid-1x2"></i>Overview</a>
+                <a class="nav-link" href="#converter"><i class="bi bi-arrow-left-right"></i>Currency converter</a>
+                <a class="nav-link" href="#transactions"><i class="bi bi-receipt"></i>Transactions</a>
+                <a class="nav-link" href="#payment-providers"><i class="bi bi-diagram-3"></i>Payment providers</a>
+            </nav>
+
+            <div class="sidebar-bottom">
+                <div class="profile-link">
+                    <span class="profile-avatar">SY</span>
+                    <span class="profile-copy"><strong>System user</strong></span>
+                </div>
+                <div class="role-switcher">
+                    <label for="role-select">Select role</label>
+                    <select class="form-select form-select-sm" id="role-select">
+                        <option value="Admin" selected>Global Buyer</option>
+                        <option value="Developer">Merchant Manager</option>
+                        <option value="Finance">Payment Ops</option>
+                    </select>
+                </div>
+            </div>
+        </aside>
+
+        <main class="main-content" id="overview">
+            <header class="topbar">
+                <div class="breadcrumb-line"></i><strong>Overview</strong></div>
+                <div class="topbar-actions">
+                    <span class="environment-pill"><span></span>Sandbox mode</span>
+                    <span class="topbar-divider"></span>
+                    <span class="topbar-date"><i class="bi bi-calendar3"></i><span id="today-label">Today</span></span>
+                </div>
+            </header>
+
+            <section class="page-heading">
+                <div>
+                    <div class="eyebrow">YOUR PAYMENT COMMAND CENTER</div>
+                    <h1>Payment overview</h1>
+                    <p>Here’s what’s happening with your payments today.</p>
+                </div>
+                <a class="btn btn-primary action-button" href="#converter"><i class="bi bi-plus-lg"></i> New conversion</a>
+            </section>
+
+            <section class="metrics-grid" aria-label="Workspace summary">
+                <article class="metric-card">
+                    <div class="metric-top"><span>Processed volume</span><span class="metric-icon blue"><i class="bi bi-currency-exchange"></i></span></div>
+                    <div class="metric-value" id="processed-volume">—</div>
+                    <div class="metric-foot"><span class="metric-neutral"><i class="bi bi-info-circle"></i> Sample data</span><span>Across all payments</span></div>
+                </article>
+                <article class="metric-card">
+                    <div class="metric-top"><span>Transactions</span><span class="metric-icon violet"><i class="bi bi-arrow-left-right"></i></span></div>
+                    <div class="metric-value" id="transaction-count">—</div>
+                    <div class="metric-foot"><span class="metric-neutral"><i class="bi bi-info-circle"></i> Sample data</span><span>All payment attempts</span></div>
+                </article>
+                <article class="metric-card">
+                    <div class="metric-top"><span>Payment providers</span><span class="metric-icon mint"><i class="bi bi-diagram-3"></i></span></div>
+                    <div class="metric-value" id="provider-count">—</div>
+                    <div class="metric-foot"><span class="metric-neutral"><i class="bi bi-info-circle"></i> Configured</span><span>Available to route</span></div>
+                </article>
+                <article class="metric-card">
+                    <div class="metric-top"><span>Supported currencies</span><span class="metric-icon amber"><i class="bi bi-globe2"></i></span></div>
+                    <div class="metric-value" id="currency-count">—</div>
+                    <div class="metric-foot"><span class="metric-neutral"><i class="bi bi-info-circle"></i> Sample rates</span><span>Ready for conversion</span></div>
+                </article>
+            </section>
+
+            <section class="content-grid">
+                <article class="panel converter-panel" id="converter">
+                    <div class="panel-heading">
+                        <div>
+                            <div class="eyebrow">QUICK ACTION</div>
+                            <h2>Currency converter</h2>
+                            <p>Preview a cross-border payment in seconds.</p>
+                        </div>
+                        <span class="heading-icon"><i class="bi bi-arrow-left-right"></i></span>
+                    </div>
+
+                    <form id="converter-form">
+                        <div class="field-label-row"><label for="number" class="form-label">You send</label><span class="field-hint">Enter an amount</span></div>
+                        <div class="amount-field input-group">
+                            <span class="input-group-text"><i class="bi bi-cash-coin"></i></span>
+                            <input class="form-control" type="number" id="number" name="amount" min="0.01" step="0.01" placeholder="0.00" inputmode="decimal" required>
+                            <select class="form-select currency-select" id="fromCurrency" aria-label="Source currency" required></select>
+                        </div>
+
+                        <div class="currency-swap-row">
+                            <span class="rate-line"></span>
+                            <button class="swap-button" type="button" id="swap-currencies" aria-label="Swap currencies"><i class="bi bi-arrow-down-up"></i></button>
+                            <span class="rate-line"></span>
+                        </div>
+
+                        <div class="field-label-row"><label for="toCurrency" class="form-label">Recipient gets</label><span class="field-hint">Before provider fees</span></div>
+                        <div class="amount-field input-group">
+                            <span class="input-group-text"><i class="bi bi-wallet2"></i></span>
+                            <input class="form-control result-amount" type="text" id="recipient-amount" placeholder="Your quote will appear here" readonly aria-live="polite" disabled>
+                            <select class="form-select currency-select" id="toCurrency" aria-label="Recipient currency" required></select>
+                        </div>
+
+                        <div class="provider-field">
+                            <label for="providers" class="form-label">Route through</label>
+                            <select class="form-select" id="providers" required></select>
+                        </div>
+
+                        <div class="quote-summary" id="quote-summary" aria-live="polite">
+                            <span class="quote-summary-icon"><i class="bi bi-shield-check"></i></span>
+                            <span id="quote-details">A transparent estimate, with the provider fee shown upfront.</span>
+                        </div>
+                        <p class="form-error" id="form-error" role="alert"></p>
+
+                        <button class="btn btn-primary convert-button" type="submit"><span>Get conversion quote</span><i class="bi bi-arrow-right"></i></button>
+                        <p class="disclaimer"><i class="bi bi-info-circle"></i> Indicative estimate based on sample rates. Final rates may vary.</p>
+                    </form>
+                </article>
+
+                <article class="panel providers-panel" id="payment-providers">
+                    <div class="panel-heading compact-heading">
+                        <div>
+                            <div class="eyebrow">SMART ROUTING</div>
+                            <h2>Payment providers</h2>
+                        </div>
+                    </div>
+                    <p class="panel-intro">Choose a provider for your payment quote.</p>
+                    <div class="provider-list" id="provider-list">
+                        <div class="loading-state"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Loading providers</div>
+                    </div>
+                    <div class="routing-note">
+                        <span class="routing-note-icon"><i class="bi bi-lightning-charge"></i></span>
+                        <div><strong>Flexible payment routing</strong><p>Compare provider fees before you process a payment.</p></div>
+                    </div>
+                </article>
+            </section>
+
+            <section class="panel transactions-panel" id="transactions">
+                <div class="panel-heading transactions-heading">
+                    <div>
+                        <div class="eyebrow">PAYMENT ACTIVITY</div>
+                        <h2>Recent transactions</h2>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table transactions-table">
+                        <thead>
+                            <tr><th scope="col">TRANSACTION</th><th scope="col">DATE</th><th scope="col">PAYMENT ROUTE</th><th scope="col">AMOUNT</th><th scope="col">STATUS</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+                        </thead>
+                        <tbody id="transactions-body">
+                            <tr><td colspan="6" class="loading-row"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Loading transactions</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <footer class="page-footer"><span>© 2026 OrbitPay</span><span>Payments made simpler, everywhere.</span></footer>
+        </main>
+    </div>
+</body>
 </html>
