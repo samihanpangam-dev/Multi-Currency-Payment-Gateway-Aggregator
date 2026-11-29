@@ -7,8 +7,14 @@ const recipientAmount = document.getElementById("recipient-amount");
 const quoteSummary = document.getElementById("quote-summary");
 const quoteDetails = document.getElementById("quote-details");
 const formError = document.getElementById("form-error");
-
+const roleSelect = document.getElementById("role-select");
+const selectedRoleLabel = document.getElementById("selected-role-label");
+const resetDashboardButton = document.getElementById("reset-dashboard");
+const transactionAuditNav = document.getElementById("transaction-audit-nav");
+const transactionsPanel = document.getElementById("transactions");
+const transactionsStorageKey = "orbitpay.transactions";
 let data;
+let nextTxNumber = 1;
 
 const currencyFormatter = (amount, currency) =>
     new Intl.NumberFormat(undefined, {
@@ -36,16 +42,21 @@ function addOption(select, label, value) {
 }
 
 function populateCurrencies() {
+    fromCurrencySelect.replaceChildren();
+    toCurrencySelect.replaceChildren();
+
     Object.keys(data.fxRates).forEach((currency) => {
         addOption(fromCurrencySelect, currency, currency);
         addOption(toCurrencySelect, currency, currency);
     });
 
-    fromCurrencySelect.value = "USD";
-    toCurrencySelect.value = "INR";
+    if (data.fxRates.USD) fromCurrencySelect.value = "USD";
+    if (data.fxRates.INR) toCurrencySelect.value = "INR";
 }
 
 function populateProviders() {
+    providerSelect.replaceChildren();
+
     data.providers.forEach((provider) => {
         addOption(providerSelect, provider.name, provider.id);
     });
@@ -102,6 +113,8 @@ function renderTransactions() {
     const body = document.getElementById("transactions-body");
     body.replaceChildren();
 
+    if (roleSelect?.value === "global-buyer") return;
+
     if (!data.transactions.length) {
         const row = document.createElement("tr");
         const cell = document.createElement("td");
@@ -115,6 +128,7 @@ function renderTransactions() {
 
     data.transactions.slice(0, 5).forEach((transaction) => {
         const row = document.createElement("tr");
+
         const idCell = document.createElement("td");
         const idLabel = document.createElement("span");
         idLabel.className = "transaction-id";
@@ -141,12 +155,13 @@ function renderTransactions() {
 
         const amountCell = document.createElement("td");
         amountCell.className = "transaction-amount";
-        amountCell.textContent = `${currencyFormatter(transaction.baseAmount, transaction.baseCurrency)} → ${currencyFormatter(transaction.targetAmount, transaction.targetCurrency)}`;
+        amountCell.textContent = `${currencyFormatter(transaction.baseAmount, transaction.baseCurrency)} -> ${currencyFormatter(transaction.targetAmount, transaction.targetCurrency)}`;
 
         const statusCell = document.createElement("td");
         const status = document.createElement("span");
         status.className = "status-badge";
-        status.textContent = transaction.status.charAt(0) + transaction.status.slice(1).toLowerCase();
+        const normalizedStatus = String(transaction.status || "COMPLETED").toLowerCase();
+        status.textContent = normalizedStatus.charAt(0).toUpperCase() + normalizedStatus.slice(1);
         statusCell.append(status);
 
         const actionCell = document.createElement("td");
@@ -162,17 +177,50 @@ function renderTransactions() {
         row.append(idCell, dateCell, routeCell, amountCell, statusCell, actionCell);
         body.append(row);
     });
-
 }
 
 function renderMetrics() {
     document.getElementById("currency-count").textContent = Object.keys(data.fxRates).length;
     document.getElementById("transaction-count").textContent = data.transactions.length;
+
     const volumeInUsd = data.transactions.reduce((sum, transaction) => {
         const rate = data.fxRates[transaction.baseCurrency];
         return sum + (rate ? transaction.baseAmount / rate : 0);
     }, 0);
+
     document.getElementById("processed-volume").textContent = currencyFormatter(volumeInUsd, "USD");
+}
+
+function saveTransactions() {
+    try {
+        localStorage.setItem(transactionsStorageKey, JSON.stringify(data.transactions));
+        return true;
+    } catch (error) {
+        showError(`Could not save transactions in this browser: ${error.message}`);
+        return false;
+    }
+}
+
+function loadTransactions(sampleTransactions) {
+    const storedTransactions = localStorage.getItem(transactionsStorageKey);
+    if (storedTransactions === null) {
+        localStorage.setItem(transactionsStorageKey, JSON.stringify(sampleTransactions));
+        return [...sampleTransactions];
+    }
+
+    const transactions = JSON.parse(storedTransactions);
+    if (!Array.isArray(transactions)) {
+        throw new Error("Saved transaction data is invalid. Clear the browser's orbitpay.transactions storage entry and reload.");
+    }
+    return transactions;
+}
+
+function getNextTransactionNumber(transactions) {
+    const highestNumber = transactions.reduce((highest, transaction) => {
+        const match = /^TXN-(\d+)$/i.exec(transaction.id);
+        return match ? Math.max(highest, Number(match[1])) : highest;
+    }, 0);
+    return highestNumber + 1;
 }
 
 function convertCurrency(amount, from, to, providerId) {
@@ -184,19 +232,58 @@ function convertCurrency(amount, from, to, providerId) {
     const sourceRate = data.fxRates[from];
     const targetRate = data.fxRates[to];
     const provider = data.providers.find((item) => item.id === providerId);
+
     if (!sourceRate || !targetRate || !provider) {
         showError("That currency or provider is not available in the current sample data.");
         return;
     }
 
-    const convertedAmount = amount * targetRate / sourceRate;
-    const fee = convertedAmount * provider.feePct / 100;
+    const convertedAmount = (amount * targetRate) / sourceRate;
+    const fee = (convertedAmount * provider.feePct) / 100;
     const amountAfterFee = convertedAmount - fee;
+
     recipientAmount.value = currencyFormatter(convertedAmount, to);
     quoteDetails.textContent = `${provider.name} fee: ${currencyFormatter(fee, to)} (${provider.feePct}%). Estimated payout: ${currencyFormatter(amountAfterFee, to)}.`;
     quoteSummary.classList.add("has-quote");
     formError.textContent = "";
     formError.classList.remove("visible");
+
+    const newTransaction = {
+        id: `TXN-${String(nextTxNumber++).padStart(4, "0")}`,
+        timestamp: new Date().toISOString(),
+        provider: provider.id,
+        baseAmount: amount,
+        baseCurrency: from,
+        targetAmount: amountAfterFee,
+        targetCurrency: to,
+        status: "COMPLETED",
+    };
+
+    data.transactions.unshift(newTransaction);
+    if (!saveTransactions()) {
+        data.transactions.shift();
+        nextTxNumber -= 1;
+        return;
+    }
+    renderTransactions();
+    renderMetrics();
+}
+
+function resetInterface() {
+    if (!data) return;
+
+    const previousTransactions = data.transactions;
+    data.transactions = [];
+    if (!saveTransactions()) {
+        data.transactions = previousTransactions;
+        return;
+    }
+
+    nextTxNumber = getNextTransactionNumber(data.transactions);
+    amountInput.value = "";
+    clearQuote();
+    renderTransactions();
+    renderMetrics();
 }
 
 async function loadInitial() {
@@ -211,19 +298,44 @@ async function loadInitial() {
             throw new Error("The sample data is missing currencies, providers, or transactions.");
         }
 
+        data.transactions = loadTransactions(data.transactions);
+        nextTxNumber = getNextTransactionNumber(data.transactions);
         populateCurrencies();
         populateProviders();
         renderTransactions();
         renderMetrics();
     } catch (error) {
-        showError(`${error.message} Run this page through a local web server and try again.`);
+        const serverHint = error instanceof TypeError
+            ? " Run this page through a local web server and try again."
+            : "";
+        showError(`${error.message}${serverHint}`);
         document.getElementById("provider-list").textContent = "Provider data could not be loaded.";
-        document.getElementById("transactions-body").textContent = "Transaction data could not be loaded.";
+        document.getElementById("transactions-body").innerHTML =
+            `<tr><td colspan="6" class="empty-row">Transaction data could not be loaded.</td></tr>`;
     }
+}
+
+function updateSelectedRoleLabel() {
+    if (!roleSelect || !selectedRoleLabel) return;
+    const selectedOption = roleSelect.options[roleSelect.selectedIndex];
+    const labelText = selectedOption ? selectedOption.text : roleSelect.value;
+    selectedRoleLabel.textContent = `${labelText} role`;
+}
+
+function updateAuditLogAccess() {
+    const canInspectAuditLog = roleSelect?.value !== "global-buyer";
+    transactionAuditNav.hidden = !canInspectAuditLog;
+    transactionsPanel.hidden = !canInspectAuditLog;
+    if (canInspectAuditLog && data) renderTransactions();
+    else document.getElementById("transactions-body").replaceChildren();
 }
 
 converterForm.addEventListener("submit", (event) => {
     event.preventDefault();
+    if (!data) {
+        showError("Sample data is still loading. Please try again.");
+        return;
+    }
     convertCurrency(
         Number(amountInput.value),
         fromCurrencySelect.value,
@@ -231,6 +343,8 @@ converterForm.addEventListener("submit", (event) => {
         providerSelect.value,
     );
 });
+
+resetDashboardButton?.addEventListener("click", resetInterface);
 
 document.getElementById("swap-currencies").addEventListener("click", () => {
     const from = fromCurrencySelect.value;
@@ -250,8 +364,11 @@ document.getElementById("today-label").textContent = new Intl.DateTimeFormat(und
     year: "numeric",
 }).format(new Date());
 
-document.getElementById("role-select").addEventListener("change", (event) => {
-    document.getElementById("selected-role-label").textContent = `${event.target.value} role`;
+roleSelect?.addEventListener("change", () => {
+    updateSelectedRoleLabel();
+    updateAuditLogAccess();
 });
+updateSelectedRoleLabel();
+updateAuditLogAccess();
 
 loadInitial();
