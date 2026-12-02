@@ -13,8 +13,12 @@ const resetDashboardButton = document.getElementById("reset-dashboard");
 const transactionAuditNav = document.getElementById("transaction-audit-nav");
 const transactionsPanel = document.getElementById("transactions");
 const transactionsStorageKey = "orbitpay.transactions";
+const payNowButton = document.getElementById("pay-now");
+const mockOutcomeSelect = document.getElementById("mock-outcome");
+const checkoutResultDialog = document.getElementById("checkout-result");
 let data;
 let nextTxNumber = 1;
+let currentQuote = null;
 
 const currencyFormatter = (amount, currency) =>
     new Intl.NumberFormat(undefined, {
@@ -30,11 +34,13 @@ function showError(message) {
 }
 
 function clearQuote() {
+    currentQuote = null;
     recipientAmount.value = "";
     quoteDetails.textContent = "A transparent estimate, with the provider fee shown upfront.";
     quoteSummary.classList.remove("has-quote");
     formError.textContent = "";
     formError.classList.remove("visible");
+    payNowButton.disabled = true;
 }
 
 function addOption(select, label, value) {
@@ -159,8 +165,10 @@ function renderTransactions() {
 
         const statusCell = document.createElement("td");
         const status = document.createElement("span");
-        status.className = "status-badge";
         const normalizedStatus = String(transaction.status || "COMPLETED").toLowerCase();
+        status.className = normalizedStatus === "failed"
+            ? "status-badge status-badge-failed"
+            : "status-badge";
         status.textContent = normalizedStatus.charAt(0).toUpperCase() + normalizedStatus.slice(1);
         statusCell.append(status);
 
@@ -223,6 +231,15 @@ function getNextTransactionNumber(transactions) {
     return highestNumber + 1;
 }
 
+function roundCurrencyAmount(amount, currency) {
+    const digits = new Intl.NumberFormat(undefined, {
+        style: "currency",
+        currency,
+    }).resolvedOptions().maximumFractionDigits;
+    const scale = 10 ** digits;
+    return Math.round((amount + Number.EPSILON) * scale) / scale;
+}
+
 function convertCurrency(amount, from, to, providerId) {
     if (!Number.isFinite(amount) || amount <= 0) {
         showError("Enter an amount greater than zero to get a quote.");
@@ -238,25 +255,71 @@ function convertCurrency(amount, from, to, providerId) {
         return;
     }
 
-    const convertedAmount = (amount * targetRate) / sourceRate;
-    const fee = (convertedAmount * provider.feePct) / 100;
-    const amountAfterFee = convertedAmount - fee;
+    const convertedAmount = roundCurrencyAmount((amount * targetRate) / sourceRate, to);
+    const fee = roundCurrencyAmount((convertedAmount * provider.feePct) / 100, to);
+    const totalAmount = roundCurrencyAmount(convertedAmount + fee, to);
 
     recipientAmount.value = currencyFormatter(convertedAmount, to);
-    quoteDetails.textContent = `${provider.name} fee: ${currencyFormatter(fee, to)} (${provider.feePct}%). Estimated payout: ${currencyFormatter(amountAfterFee, to)}.`;
+    quoteDetails.textContent = `${provider.name}: ${currencyFormatter(convertedAmount, to)} converted amount + ${currencyFormatter(fee, to)} fee (${provider.feePct}%) = ${currencyFormatter(totalAmount, to)} total.`;
     quoteSummary.classList.add("has-quote");
     formError.textContent = "";
     formError.classList.remove("visible");
 
+    currentQuote = {
+        amount,
+        from,
+        to,
+        provider,
+        convertedAmount,
+        fee,
+        totalAmount,
+    };
+    payNowButton.disabled = false;
+}
+
+function showCheckoutResult(transaction, quote) {
+    const approved = transaction.status === "APPROVED";
+    const icon = document.getElementById("checkout-result-icon");
+    icon.classList.toggle("is-failure", !approved);
+    const iconGlyph = document.createElement("i");
+    iconGlyph.className = approved ? "bi bi-check-lg" : "bi bi-x-lg";
+    icon.replaceChildren(iconGlyph);
+
+    document.getElementById("checkout-result-eyebrow").textContent = approved
+        ? "SIMULATED CHECKOUT SUCCESS"
+        : "SIMULATED CHECKOUT FAILURE";
+    document.getElementById("checkout-result-title").textContent = approved
+        ? "Payment authorized"
+        : "Payment failed";
+    document.getElementById("checkout-result-message").textContent = approved
+        ? "The mock provider approved this checkout."
+        : "The mock provider declined this checkout. You can try another simulated outcome.";
+    document.getElementById("checkout-result-id").textContent = transaction.id;
+    document.getElementById("checkout-result-provider").textContent = quote.provider.name;
+    document.getElementById("checkout-result-converted").textContent =
+        currencyFormatter(quote.convertedAmount, quote.to);
+    document.getElementById("checkout-result-fee").textContent =
+        currencyFormatter(quote.fee, quote.to);
+    document.getElementById("checkout-result-total").textContent =
+        currencyFormatter(quote.totalAmount, quote.to);
+
+    if (!checkoutResultDialog.open) checkoutResultDialog.showModal();
+}
+
+function simulateCheckout() {
+    if (!currentQuote || !data) return;
+
     const newTransaction = {
         id: `TXN-${String(nextTxNumber++).padStart(4, "0")}`,
         timestamp: new Date().toISOString(),
-        provider: provider.id,
-        baseAmount: amount,
-        baseCurrency: from,
-        targetAmount: amountAfterFee,
-        targetCurrency: to,
-        status: "COMPLETED",
+        provider: currentQuote.provider.id,
+        baseAmount: currentQuote.amount,
+        baseCurrency: currentQuote.from,
+        targetAmount: currentQuote.convertedAmount,
+        targetCurrency: currentQuote.to,
+        feeCharged: currentQuote.fee,
+        totalAmount: currentQuote.totalAmount,
+        status: mockOutcomeSelect.value === "success" ? "APPROVED" : "FAILED",
     };
 
     data.transactions.unshift(newTransaction);
@@ -267,6 +330,8 @@ function convertCurrency(amount, from, to, providerId) {
     }
     renderTransactions();
     renderMetrics();
+    showCheckoutResult(newTransaction, currentQuote);
+    clearQuote();
 }
 
 function resetInterface() {
@@ -345,6 +410,16 @@ converterForm.addEventListener("submit", (event) => {
 });
 
 resetDashboardButton?.addEventListener("click", resetInterface);
+payNowButton.addEventListener("click", simulateCheckout);
+document.getElementById("close-checkout-result").addEventListener("click", () => {
+    checkoutResultDialog.close();
+});
+document.getElementById("checkout-result-done").addEventListener("click", () => {
+    checkoutResultDialog.close();
+});
+checkoutResultDialog.addEventListener("click", (event) => {
+    if (event.target === checkoutResultDialog) checkoutResultDialog.close();
+});
 
 document.getElementById("swap-currencies").addEventListener("click", () => {
     const from = fromCurrencySelect.value;

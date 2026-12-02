@@ -149,16 +149,26 @@
                             <select class="form-select" id="providers" required></select>
                         </div>
 
+                        <div class="provider-field">
+                            <label for="mock-outcome" class="form-label">Simulated result</label>
+                            <select class="form-select" id="mock-outcome">
+                                <option value="success" selected>Successful authorization</option>
+                                <option value="failure">Failed authorization</option>
+                            </select>
+                        </div>
+
                         <div class="quote-summary" id="quote-summary" aria-live="polite">
                             <span class="quote-summary-icon"><i class="bi bi-shield-check"></i></span>
                             <span id="quote-details">A transparent estimate, with the provider fee shown upfront.</span>
                         </div>
                         <p class="form-error" id="form-error" role="alert"></p>
 
-                        <button class="btn btn-primary convert-button" type="submit"><span>Get conversion quote</span><i
+                        <button class="btn btn-primary convert-button" type="submit"><span>Get checkout quote</span><i
                                 class="bi bi-arrow-right"></i></button>
-                        <p class="disclaimer"><i class="bi bi-info-circle"></i> Indicative estimate based on sample
-                            rates. Final rates may vary.</p>
+                        <button class="btn checkout-pay-button" id="pay-now" type="button" disabled>
+                            <span>Pay now (simulate)</span><i class="bi bi-shield-check"></i>
+                        </button>
+                        <p class="disclaimer"><i class="bi bi-info-circle"></i> Demo only. No real payment is made.</p>
                     </form>
                 </article>
 
@@ -211,6 +221,28 @@
                     </table>
                 </div>
             </section>
+            <dialog class="checkout-modal" id="checkout-result" aria-labelledby="checkout-result-title"
+                aria-describedby="checkout-result-message">
+                <div class="checkout-modal-content">
+                    <button class="checkout-modal-close" id="close-checkout-result" type="button"
+                        aria-label="Close confirmation"><i class="bi bi-x-lg"></i></button>
+                    <div class="checkout-result-icon" id="checkout-result-icon" aria-hidden="true">
+                        <i class="bi bi-check-lg"></i>
+                    </div>
+                    <p class="eyebrow" id="checkout-result-eyebrow">SIMULATED CHECKOUT</p>
+                    <h2 id="checkout-result-title">Payment authorized</h2>
+                    <p id="checkout-result-message"></p>
+                    <div class="checkout-receipt">
+                        <div><span>Transaction ID</span><strong id="checkout-result-id"></strong></div>
+                        <div><span>Provider</span><strong id="checkout-result-provider"></strong></div>
+                        <div><span>Converted amount</span><strong id="checkout-result-converted"></strong></div>
+                        <div><span>Provider fee</span><strong id="checkout-result-fee"></strong></div>
+                        <div class="checkout-receipt-total"><span>Total</span><strong id="checkout-result-total"></strong></div>
+                    </div>
+                    <p class="checkout-simulation-note"><i class="bi bi-info-circle"></i> This is a demo result. No funds were moved.</p>
+                    <button class="btn btn-primary checkout-done-button" id="checkout-result-done" type="button">Done</button>
+                </div>
+            </dialog>
             <footer class="page-footer"><span>© 2026 OrbitPay</span><span>Payments made simpler, everywhere.</span>
             </footer>
         </main>
