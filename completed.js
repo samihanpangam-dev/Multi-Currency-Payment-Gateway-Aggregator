@@ -53,11 +53,49 @@ function populateCurrencies() {
 
     Object.keys(data.fxRates).forEach((currency) => {
         addOption(fromCurrencySelect, currency, currency);
-        addOption(toCurrencySelect, currency, currency);
     });
 
     if (data.fxRates.USD) fromCurrencySelect.value = "USD";
-    if (data.fxRates.INR) toCurrencySelect.value = "INR";
+    updateToCurrencies();
+    updateFromCurrencies();
+}
+
+function updateToCurrencies() {
+    const previousValue = toCurrencySelect.value;
+    toCurrencySelect.replaceChildren();
+
+    Object.keys(data.fxRates).forEach((currency) => {
+        if (currency !== fromCurrencySelect.value) {
+            addOption(toCurrencySelect, currency, currency);
+        }
+    });
+
+    if (Array.from(toCurrencySelect.options).some((option) => option.value === previousValue)) {
+        toCurrencySelect.value = previousValue;
+    } else if (data.fxRates.INR && fromCurrencySelect.value !== "INR") {
+        toCurrencySelect.value = "INR";
+    } else if (toCurrencySelect.options.length) {
+        toCurrencySelect.value = toCurrencySelect.options[0].value;
+    }
+}
+
+function updateFromCurrencies() {
+    const previousValue = fromCurrencySelect.value;
+    fromCurrencySelect.replaceChildren();
+
+    Object.keys(data.fxRates).forEach((currency) => {
+        if (currency !== toCurrencySelect.value) {
+            addOption(fromCurrencySelect, currency, currency);
+        }
+    });
+
+    if (Array.from(fromCurrencySelect.options).some((option) => option.value === previousValue)) {
+        fromCurrencySelect.value = previousValue;
+    } else if (data.fxRates.USD && toCurrencySelect.value !== "USD") {
+        fromCurrencySelect.value = "USD";
+    } else if (fromCurrencySelect.options.length) {
+        fromCurrencySelect.value = fromCurrencySelect.options[0].value;
+    }
 }
 
 function populateProviders() {
@@ -425,6 +463,18 @@ document.getElementById("swap-currencies").addEventListener("click", () => {
     const from = fromCurrencySelect.value;
     fromCurrencySelect.value = toCurrencySelect.value;
     toCurrencySelect.value = from;
+    updateToCurrencies();
+    updateFromCurrencies();
+    clearQuote();
+});
+
+fromCurrencySelect.addEventListener("change", () => {
+    updateToCurrencies();
+    clearQuote();
+});
+
+toCurrencySelect.addEventListener("change", () => {
+    updateFromCurrencies();
     clearQuote();
 });
 
